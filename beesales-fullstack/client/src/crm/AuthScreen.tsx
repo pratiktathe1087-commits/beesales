@@ -1,3 +1,4 @@
+import { EmailSignIn } from "./EmailSignIn";
 import { ArrowRight, Eye, Hexagon, ShieldCheck, Lock, Zap } from "lucide-react";
 import { loginErrorMessage, startLogin } from "@/const";
 import { cn } from "@/lib/utils";
@@ -113,7 +114,7 @@ export function AuthScreen({ onGuest }: { onGuest: () => void }) {
 
           <h2 className="text-2xl font-black tracking-tight sm:text-3xl">Welcome to BeeSales</h2>
           <p className="mt-1.5 text-sm text-muted-foreground">
-            {canSignIn ? "Sign in to open your private workspace." : "Explore the live demo with sample data. It stays in this browser."}
+            Sign in to open your private workspace, or explore the guest demo.
           </p>
 
           {error ? (
@@ -126,7 +127,8 @@ export function AuthScreen({ onGuest }: { onGuest: () => void }) {
             </p>
           ) : null}
 
-          <div className="mt-6 space-y-3">
+          <EmailSignIn />
+          <div className="mt-3 space-y-3">
             {canSignIn && PROVIDERS.map((p) => {
               const Icon = ICONS[p.key];
               return (
@@ -152,7 +154,7 @@ export function AuthScreen({ onGuest }: { onGuest: () => void }) {
             })}
           </div>
 
-          <div className={cn("mt-6 flex items-center gap-3", !canSignIn && "hidden")} aria-hidden="true">
+          <div className={"mt-6 flex items-center gap-3"} aria-hidden="true">
             <span className="h-px flex-1 bg-border" />
             <span className="text-[11px] font-bold tracking-wide text-muted-foreground uppercase">or</span>
             <span className="h-px flex-1 bg-border" />

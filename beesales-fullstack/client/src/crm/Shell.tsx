@@ -2,7 +2,7 @@ import { Bell, Briefcase, Building2, Calendar, ChevronDown, ChevronLeft, Chevron
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { AuthScreen } from "./AuthScreen";
-import { useAuth } from "@/_core/hooks/useAuth";
+import { useSupaAuth, workspaceFetch } from "./supa";
 import { Contacts, ContactDrawer } from "./Contacts";
 import { Dashboard } from "./Dashboard";
 import { ContactForm, DealForm, type ContactDraft, type DealDraft } from "./forms";
@@ -87,7 +87,7 @@ function Logo() {
 
 export function Shell() {
   const { theme, toggleTheme } = useTheme();
-  const { user: sessionUser, loading: authLoading, logout } = useAuth();
+  const { user: sessionUser, loading: authLoading, logout } = useSupaAuth();
   const authUser = sessionUser
     ? { id: sessionUser.id, name: sessionUser.name ?? "", email: sessionUser.email ?? "", role: sessionUser.role }
     : null;
@@ -133,7 +133,10 @@ export function Shell() {
   // a fresh visit still starts at the login gate (login-first requirement).
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
-    if (!params.has("oauth_return")) return;
+    if (!params.has("oauth_return")) {
+      if (sessionUser && enteredMode === "none") setEnteredMode("account");
+      return;
+    }
     if (sessionUser && enteredMode === "none") setEnteredMode("account");
     params.delete("oauth_return");
     const qs = params.toString();
@@ -143,35 +146,31 @@ export function Shell() {
   // Hydrate from the database once signed in; seed (and save) on first sign-in.
   // If the server workspace is empty but this browser already has local CRM
   // data, migrate that data up once instead of overwriting it with the seed.
-  const hydratedFor = useRef<number | null>(null);
+  const hydratedFor = useRef<string | number | null>(null);
+  const loaded = useRef(false);
   useEffect(() => {
     if (!authUser || enteredMode !== "account" || hydratedFor.current === authUser.id) return;
     hydratedFor.current = authUser.id;
     let cancelled = false;
     (async () => {
       try {
-        const res = await fetch("/api/workspace", { credentials: "include" });
+        const res = await workspaceFetch("/api/workspace", { credentials: "include" });
         if (!res.ok) return;
         const body = (await res.json()) as { data?: unknown };
         if (cancelled) return;
         if (validData(body.data)) {
+          loaded.current = true;
           setData(body.data);
           return;
         }
         // First sign-in with no server workspace: migrate this browser's
         // existing account data only when it actually holds records;
         // otherwise start clean and empty (no sample data is imposed).
-        let initial: CrmData = emptyData(authUser.name ?? "");
-        try {
-          const raw = localStorage.getItem(STORAGE_KEY);
-          const local = raw ? (JSON.parse(raw) as CrmData) : null;
-          if (local && validData(local) && (local.contacts.length > 0 || local.deals.length > 0 || local.tasks.length > 0)) {
-            initial = local;
-          }
-        } catch { /* keep the clean workspace */ }
+        const initial: CrmData = emptyData(authUser.name ?? "");
         if (authUser.name) initial.settings = { ...initial.settings, userName: authUser.name };
+        loaded.current = true;
         setData(initial);
-        fetch("/api/workspace", {
+        workspaceFetch("/api/workspace", {
           method: "PUT", credentials: "include",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ data: initial }),
@@ -197,10 +196,10 @@ export function Shell() {
     }
     if (enteredMode !== "account") return;
     try { localStorage.setItem(STORAGE_KEY, JSON.stringify(data)); } catch { /* storage unavailable */ }
-    if (!authUser) return;
+    if (!authUser || !loaded.current) return;
     if (saveTimer.current) window.clearTimeout(saveTimer.current);
     saveTimer.current = window.setTimeout(() => {
-      fetch("/api/workspace", {
+      workspaceFetch("/api/workspace", {
         method: "PUT", credentials: "include",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ data }),
