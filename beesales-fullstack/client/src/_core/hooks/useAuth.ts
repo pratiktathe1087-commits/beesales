@@ -52,8 +52,13 @@ export function useAuth(options?: UseAuthOptions) {
 
   useEffect(() => {
     try {
-      localStorage.setItem("manus-runtime-user-info", JSON.stringify(meQuery.data ?? null));
-    } catch { /* storage unavailable */ }
+      localStorage.setItem(
+        "manus-runtime-user-info",
+        JSON.stringify(meQuery.data ?? null),
+      );
+    } catch {
+      /* storage unavailable */
+    }
   }, [meQuery.data]);
 
   const state = useMemo(() => {
